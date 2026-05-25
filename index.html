@@ -204,7 +204,7 @@
   <div id="trows"></div>
   <div class="stats" id="stats" style="display:none">
     <div class="stat"><strong id="st-conc">—</strong><span>Temps concurrent (simulat)</span></div>
-    <div class="stat"><strong id="st-seq">6.50s</strong><span>Temps seqüencial estimat</span></div>
+    <div class="stat"><strong id="st-seq">22.00s</strong><span>Temps seqüencial estimat</span></div>
     <div class="stat"><strong id="st-sp">—</strong><span>Speedup</span></div>
   </div>
   <div class="assert-ok" id="assert-ok" style="display:none"></div>
@@ -213,16 +213,16 @@
 <script>
 // ─── Configuration ───────────────────────────────────────────────────────────
 const CFG = [
-  { id:'S001', art:'Pintura de Joan Miró',            ini:300, dur:1.5, col:'var(--c1)' },
-  { id:'S002', art:'Escultura modernista',             ini:150, dur:2.0, col:'var(--c2)' },
-  { id:'S003', art:'Fotografia de Cartier-Bresson',    ini:200, dur:1.8, col:'var(--c3)' },
-  { id:'S004', art:'"Tirant lo Blanc" (1490)',         ini:250, dur:1.2, col:'var(--c4)' },
+  { id:'S001', art:'Pintura de Joan Miró',            ini:300, dur:2.0, col:'var(--c1)' },
+  { id:'S002', art:'Escultura modernista',             ini:150, dur:4.0, col:'var(--c2)' },
+  { id:'S003', art:'Fotografia de Cartier-Bresson',    ini:200, dur:6.0, col:'var(--c3)' },
+  { id:'S004', art:'"Tirant lo Blanc" (1490)',         ini:250, dur:10.0, col:'var(--c4)' },
 ];
 const BIDDERS  = ['Anna','Bernat','Carles','Diana','Eduard','Fàtima'];
 const LLINDAR  = 500;
 const N_WORK   = 3;
-const DUR_SEQ  = CFG.reduce((s,a) => s+a.dur, 0); // 6.5s
-const DUR_MAX  = Math.max(...CFG.map(a=>a.dur));    // 2.0s
+const DUR_SEQ  = CFG.reduce((s,a) => s+a.dur, 0); // 22.0s
+const DUR_MAX  = Math.max(...CFG.map(a=>a.dur));    // 10.0s
 
 // ─── Simulation primitives ───────────────────────────────────────────────────
 
@@ -260,13 +260,13 @@ let S={}, Q, Cond, ctrl, running=false, t0, workerStats=[];
 function rand(a,b) { return Math.random()*(b-a)+a; }
 function pick(arr)  { return arr[Math.floor(Math.random()*arr.length)]; }
 function sleep(secs) {
-  const scale = 6 - parseInt(document.getElementById('speed').value); // 1→5x, 5→1x
-  return new Promise(r=>setTimeout(r, secs*1000*scale));
+  const factor = parseInt(document.getElementById('speed').value); // ×1..×5
+  return new Promise(r=>setTimeout(r, secs*1000/factor));
 }
 function pausaVisual(ms) {
   return new Promise(r=>setTimeout(r, ms));
 }
-function simNow() { return (Date.now()-t0)/1000 * (6 - parseInt(document.getElementById('speed').value)); }
+function simNow() { return (Date.now()-t0)/1000 * parseInt(document.getElementById('speed').value); }
 
 // ─── DOM bootstrap ───────────────────────────────────────────────────────────
 function buildDOM() {
@@ -371,12 +371,11 @@ async function executarSubhasta(cfg, sig) {
   const iv = setInterval(()=>{
     if (sig.aborted) { clearInterval(iv); return; }
     const elapsed = (Date.now()-t)/1000;
-    const scale = 6 - parseInt(document.getElementById('speed').value);
-    const simElapsed = elapsed / scale * (6 - parseInt(document.getElementById('speed').value)); // = elapsed (real s) * speed
-    const pct = Math.min(100, elapsed / (dur * scale) * 100);
+    const factor = parseInt(document.getElementById('speed').value);
+    const pct = Math.min(100, (elapsed * factor) / dur * 100);
     document.getElementById(`pb-${id}`).style.width = (100-pct)+'%';
     // timeline
-    const tPct = Math.min(100, elapsed / (DUR_MAX * scale) * 100);
+    const tPct = Math.min(100, (elapsed * factor) / DUR_MAX * 100);
     document.getElementById(`tf-${id}`).style.width = tPct+'%';
   }, 80);
 
@@ -473,9 +472,9 @@ async function main() {
   await Promise.all(workerTasks);
 
   // ── Show results ──
-  const scale = 6 - parseInt(document.getElementById('speed').value);
+  const factor = parseInt(document.getElementById('speed').value);
   const tempsReal = (Date.now()-t0)/1000;
-  const tempsConc = (tempsReal * scale).toFixed(2); // simulated time
+  const tempsConc = (tempsReal * factor).toFixed(2); // simulated time
   const speedup   = (DUR_SEQ / parseFloat(tempsConc)).toFixed(1);
 
   document.getElementById('stats').style.display = 'flex';
