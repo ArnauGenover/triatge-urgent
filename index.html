@@ -481,7 +481,7 @@ async function processarOfertes(wid, sig) {
         resultat = 'acceptada';
         if (it.preu >= LLINDAR) {
           Cond.notify(it);
-          addAlert(`${it.postor} ha oferit ${it.preu.toFixed(2)}€ a la subhasta '${it.id}'`);
+          addAlert(`${it.postor} ha ofert ${it.preu.toFixed(2)}€ a la subhasta '${it.id}'`);
         }
       } else if (a.closed) {
         resultat = 'tancada';
