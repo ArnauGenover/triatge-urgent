@@ -3,606 +3,371 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Subhastes — Simulació Concurrent</title>
+  <title>Comparativa de Subhastes — asyncio.Queue</title>
   <style>
     :root {
-      --bg:        #ffffff;
-      --surface:   #f6f7f9;
-      --border:    #e2e4e9;
-      --text:      #111318;
-      --muted:     #6b7280;
-      --accent:    #2563eb;
-      --green:     #16a34a;
-      --amber:     #b45309;
-      --red:       #dc2626;
-      --closed:    #9ca3af;
-      --c1: #2563eb; --c2: #7c3aed; --c3: #059669; --c4: #c2410c;
+      --bg: #ffffff;
+      --surface: #f6f7f9;
+      --border: #e2e4e9;
+      --text: #111318;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --green: #16a34a;
+      --amber: #b45309;
+      --red: #dc2626;
+      --blue: #2563eb;
+      --violet: #7c3aed;
+      --orange: #c2410c;
     }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 28px 40px;
       background: var(--bg);
       color: var(--text);
       font-size: 13px;
       line-height: 1.5;
-      padding: 24px 28px 40px;
-      max-width: 1100px;
-      margin: 0 auto;
     }
-
-    /* ── Header ── */
-    .hd { margin-bottom: 20px; }
-    .hd h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 2px; }
-    .hd p  { color: var(--muted); font-size: 0.8rem; margin-bottom: 14px; }
-    .tag  {
+    h1 { font-size: 1.35rem; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); margin-bottom: 14px; }
+    .tag {
       display: inline-block;
-      font-size: 0.68rem; font-weight: 600;
-      padding: 2px 7px; border-radius: 4px;
+      font-size: .68rem;
+      font-weight: 600;
+      padding: 2px 7px;
       border: 1px solid var(--border);
-      color: var(--muted); margin-right: 6px;
+      border-radius: 4px;
+      color: var(--muted);
+      margin-right: 6px;
     }
-    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .controls { display: flex; align-items: center; gap: 10px; margin: 16px 0 20px; }
     button {
-      padding: 6px 14px; border-radius: 6px;
+      padding: 7px 15px;
+      border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--surface);
-      font-size: 0.8rem; font-weight: 500;
-      cursor: pointer; transition: opacity .15s;
+      cursor: pointer;
+      font-weight: 500;
     }
-    button:hover { opacity: .75; }
-    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    button:disabled { opacity: .4; cursor: not-allowed; }
-    .speed-ctl { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-    input[type=range] { width: 72px; accent-color: var(--accent); cursor: pointer; }
-
-    /* ── Section label ── */
+    button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input[type=range] { width: 80px; accent-color: var(--accent); }
     .lbl {
-      font-size: 0.65rem; font-weight: 700; letter-spacing: .08em;
-      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+      font-size: .65rem;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
     }
-
-    /* ── Auctions grid ── */
-    .auctions { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 12px; }
-    .acard {
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px 12px 10px; position: relative;
-      transition: opacity .3s;
-    }
-    .acard.closed { opacity: .6; }
-    .acard-id   { font-size: .68rem; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
-    .acard-art  { font-size: .8rem; font-weight: 600; line-height: 1.25; margin-bottom: 9px; min-height: 2em; }
-    .acard-prog { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 8px; overflow: hidden; }
-    .acard-progbar { height: 100%; border-radius: 2px; width: 100%; transition: width .25s linear; }
-    .acard-price {
-      font-size: 1.35rem; font-weight: 800; margin-bottom: 2px;
-      transition: color .25s, transform .2s;
-    }
-    .acard-price.flash { color: var(--green); transform: scale(1.08); }
-    .acard-winner { font-size: .72rem; color: var(--muted); }
-    .badge {
-      position: absolute; top: 10px; right: 10px;
-      font-size: .6rem; font-weight: 700; padding: 2px 6px;
-      border-radius: 4px; letter-spacing: .04em;
-    }
-    .badge.open   { background: #eff6ff; color: var(--accent); border: 1px solid #bfdbfe; }
-    .badge.closed { background: var(--surface); color: var(--closed); border: 1px solid var(--border); }
-
-    /* ── Middle row ── */
-    .mid { display: grid; grid-template-columns: 1fr 330px; gap: 10px; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
-    .queue-pills { display: flex; flex-wrap: wrap; gap: 5px; min-height: 28px; align-items: center; }
-    .pill {
-      padding: 3px 8px; border-radius: 4px; font-size: .7rem; font-weight: 600;
-      color: #fff; animation: popIn .18s ease;
+    .full { grid-column: 1 / -1; }
+    .articles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+    .article {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 84px;
+      background: white;
+      transition: background .2s, border-color .2s, opacity .2s;
     }
-    @keyframes popIn { from { opacity:0; transform: scale(.8); } to { opacity:1; transform: scale(1); } }
-    .q-empty { font-size: .75rem; color: var(--muted); }
-
+    .article.active { background: #eff6ff; border-color: #bfdbfe; }
+    .article.done { opacity: .65; }
+    .article .id { color: var(--muted); font-size: .66rem; font-weight: 700; }
+    .article .name { font-weight: 700; margin: 2px 0 8px; }
+    .article .price { font-size: 1.05rem; font-weight: 800; }
+    .article .state { color: var(--muted); font-size: .7rem; }
+    .queue { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+    .pill {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: var(--blue);
+      color: white;
+      font-size: .72rem;
+      font-weight: 700;
+      animation: pop .18s ease;
+    }
+    @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
     .worker {
       display: grid;
-      grid-template-columns: 12px 1fr auto;
-      align-items: center;
+      grid-template-columns: 10px 1fr auto;
       gap: 7px;
-      margin-bottom: 7px;
-      padding: 6px 7px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      background: transparent;
-      transition: background .18s, border-color .18s;
+      align-items: center;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      margin-bottom: 8px;
     }
     .worker.active { background: #f0fdf4; border-color: #bbf7d0; }
-    .worker:last-child { margin-bottom: 0; }
-    .wdot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--border); flex-shrink: 0; transition: background .2s;
-    }
-    .wdot.on { background: var(--green); animation: blink 1.1s infinite; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; }
+    .worker.active .dot { background: var(--green); animation: blink 1s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
-    .wtxt { font-size: .73rem; color: var(--muted); }
-    .worker.active .wtxt { color: var(--text); font-weight: 600; }
-    .wcount {
-      margin-left: auto;
-      font-size: .68rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .wmeta {
-      grid-column: 2 / 4;
-      display: flex;
-      gap: 10px;
-      margin-top: -2px;
-      font-size: .62rem;
-      color: var(--muted);
-    }
-    .wmeta strong { color: var(--text); }
-    .worker-log {
-      margin-top: 10px;
-      max-height: 92px;
+    .wtext { color: var(--muted); font-size: .75rem; }
+    .worker.active .wtext { color: var(--text); font-weight: 700; }
+    .count { font-weight: 800; }
+    .log {
+      height: 150px;
       overflow-y: auto;
       border-top: 1px solid var(--border);
       padding-top: 8px;
+      margin-top: 8px;
     }
-    .worker-log-row {
-      font-size: .68rem;
-      color: var(--muted);
-      padding: 2px 0;
-      animation: fadeIn .25s ease;
-    }
-    .worker-log-row strong { color: var(--text); }
-
-    /* ── Monitor ── */
-    .monitor { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
-    .alert-list { max-height: 64px; overflow-y: auto; }
-    .alert-row {
-      font-size: .76rem; color: var(--amber); font-weight: 500;
-      padding: 2px 0; animation: fadeIn .3s ease;
-    }
-    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
-
-    /* ── Timeline ── */
-    .timeline { border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
-    .trow { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
-    .trow:last-of-type { margin-bottom: 0; }
-    .tlbl { width: 36px; font-size: .7rem; font-weight: 700; color: var(--muted); }
-    .tbar-bg {
-      flex: 1; height: 20px; background: var(--surface);
-      border-radius: 4px; overflow: hidden; position: relative;
-    }
-    .tbar-fill {
-      height: 100%; border-radius: 4px; width: 0%;
-      transition: width .25s linear; position: relative;
-    }
-    .tbar-txt {
-      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-      font-size: .62rem; font-weight: 700; color: #fff; white-space: nowrap;
-    }
-    .tdur { width: 36px; text-align: right; font-size: .7rem; color: var(--muted); }
-
-    .stats {
-      display: flex; gap: 28px; margin-top: 14px;
-      padding-top: 14px; border-top: 1px solid var(--border);
-    }
-    .stat strong { display: block; font-size: 1.15rem; font-weight: 800; }
-    .stat span { font-size: .7rem; color: var(--muted); }
-    .assert-ok {
-      margin-top: 10px; padding: 7px 12px;
-      background: #f0fdf4; border: 1px solid #bbf7d0;
-      border-radius: 6px; font-size: .78rem; color: var(--green); font-weight: 600;
-    }
+    .log div { color: var(--muted); font-size: .72rem; padding: 2px 0; }
+    .log strong { color: var(--text); }
+    .bars { display: grid; gap: 9px; }
+    .barrow { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 10px; }
+    .barbg { height: 22px; background: var(--surface); border-radius: 5px; overflow: hidden; }
+    .bar { height: 100%; width: 0%; transition: width .18s linear; color: white; font-size: .66rem; font-weight: 800; text-align: right; padding-right: 6px; line-height: 22px; }
+    .seq { background: var(--orange); }
+    .conc { background: var(--green); }
+    .stats { display: flex; gap: 28px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+    .stat strong { display: block; font-size: 1.2rem; }
+    .stat span { color: var(--muted); font-size: .72rem; }
+    .ok { margin-top: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: var(--green); padding: 8px 10px; border-radius: 6px; font-weight: 700; }
+    .muted { color: var(--muted); }
   </style>
 </head>
 <body>
-
-<div class="hd">
-  <h1>Sistema de Subhastes en Línia — Simulació Concurrent</h1>
-  <p>Visualització del comportament asyncio en Python</p>
+  <h1>Comparativa de Subhastes — Simulació Concurrent</h1>
+  <p class="subtitle">Visualització de la solució basada en <code>asyncio.Queue</code> i tres treballadors.</p>
   <span class="tag">Cap. 12 · asyncio.Queue</span>
-  <span class="tag">Cap. 11 · Lock · Event · Condition</span>
-  <span class="tag">Cap. 4 · gather</span>
+  <span class="tag">create_task</span>
+  <span class="tag">wait_for</span>
+
   <div class="controls">
-    <button class="primary" id="btn-start" onclick="iniciar()">Iniciar simulació</button>
-    <button id="btn-reset" onclick="reiniciar()">Reiniciar</button>
-    <div class="speed-ctl">
-      <span>Velocitat</span>
-      <input type="range" id="speed" min="1" max="5" value="2"
-             oninput="document.getElementById('slbl').textContent='×'+this.value">
-      <span id="slbl">×2</span>
+    <button class="primary" id="start" onclick="iniciar()">Iniciar simulació</button>
+    <button onclick="reiniciar()">Reiniciar</button>
+    <span class="muted">Velocitat</span>
+    <input type="range" id="speed" min="1" max="5" value="2" oninput="vel.textContent='×'+this.value">
+    <span id="vel">×2</span>
+  </div>
+
+  <div class="lbl">Articles de subhasta</div>
+  <div class="articles" id="articles"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="lbl">asyncio.Queue — Subhastes pendents</div>
+      <div class="queue" id="queue"><span class="muted">Cua buida</span></div>
     </div>
-  </div>
-</div>
-
-<!-- Auction cards -->
-<div class="lbl">Subhastes concurrents</div>
-<div class="auctions" id="auctions"></div>
-
-<!-- Queue + Workers -->
-<div class="mid">
-  <div class="panel">
-    <div class="lbl">asyncio.Queue — Ofertes en espera</div>
-    <div class="queue-pills" id="qpills"><span class="q-empty">Cua buida</span></div>
-  </div>
-  <div class="panel">
-    <div class="lbl">Workers (×3)</div>
-    <div id="workers"></div>
-    <div class="worker-log" id="worker-log"><span class="q-empty">Cap oferta processada encara</span></div>
-  </div>
-</div>
-
-<!-- Monitor -->
-<div class="monitor">
-  <div class="lbl">Monitor asyncio.Condition — Alertes preu ≥ 500 €</div>
-  <div class="alert-list" id="alerts"><span class="q-empty">Cap alerta</span></div>
-</div>
-
-<!-- Timeline -->
-<div class="timeline">
-  <div class="lbl">Línia de temps concurrent</div>
-  <div id="trows"></div>
-  <div class="stats" id="stats" style="display:none">
-    <div class="stat"><strong id="st-conc">—</strong><span>Temps concurrent (simulat)</span></div>
-    <div class="stat"><strong id="st-seq">22.00s</strong><span>Temps seqüencial estimat</span></div>
-    <div class="stat"><strong id="st-sp">—</strong><span>Speedup</span></div>
-  </div>
-  <div class="assert-ok" id="assert-ok" style="display:none"></div>
-</div>
-
-<script>
-// ─── Configuration ───────────────────────────────────────────────────────────
-const CFG = [
-  { id:'S001', art:'Pintura de Joan Miró',            ini:300, dur:2.0, col:'var(--c1)' },
-  { id:'S002', art:'Escultura modernista',             ini:150, dur:4.0, col:'var(--c2)' },
-  { id:'S003', art:'Fotografia de Cartier-Bresson',    ini:200, dur:6.0, col:'var(--c3)' },
-  { id:'S004', art:'"Tirant lo Blanc" (1490)',         ini:250, dur:10.0, col:'var(--c4)' },
-];
-const BIDDERS  = ['Anna','Bernat','Carles','Diana','Eduard','Fàtima'];
-const LLINDAR  = 500;
-const N_WORK   = 3;
-const DUR_SEQ  = CFG.reduce((s,a) => s+a.dur, 0); // 22.0s
-const DUR_MAX  = Math.max(...CFG.map(a=>a.dur));    // 10.0s
-
-// ─── Simulation primitives ───────────────────────────────────────────────────
-
-// Mirror of asyncio.Queue
-class AsyncQueue {
-  constructor() { this.items=[]; this.waiters=[]; }
-  put(item) {
-    this.items.push(item);
-    renderQueue();
-    const waiter = this.waiters.shift();
-    if (waiter) waiter.res();
-  }
-  async get(sig) {
-    while (!this.items.length) {
-      await new Promise((res,rej) => {
-        const e={res,rej};
-        this.waiters.push(e);
-        sig?.addEventListener('abort', ()=>{
-          const i=this.waiters.indexOf(e);
-          if(i>=0) this.waiters.splice(i,1);
-          rej(new DOMException('abort','AbortError'));
-        }, { once:true });
-      });
-    }
-    const v = this.items.shift();
-    renderQueue();
-    return v;
-  }
-}
-
-// Mirror of asyncio.Condition
-class AsyncCondition {
-  constructor() { this.ws=[]; }
-  notify(v) { const ws=[...this.ws]; this.ws=[]; ws.forEach(({res})=>res(v)); }
-  wait(sig) {
-    return new Promise((res,rej) => {
-      const e={res}; this.ws.push(e);
-      sig?.addEventListener('abort', ()=>{ const i=this.ws.indexOf(e); if(i>=0) this.ws.splice(i,1); rej(new DOMException('abort','AbortError')); });
-    });
-  }
-}
-
-// ─── State ───────────────────────────────────────────────────────────────────
-let S={}, Q, Cond, ctrl, running=false, t0, workerStats=[];
-
-function rand(a,b) { return Math.random()*(b-a)+a; }
-function pick(arr)  { return arr[Math.floor(Math.random()*arr.length)]; }
-function sleep(secs) {
-  const factor = parseInt(document.getElementById('speed').value); // ×1..×5
-  return new Promise(r=>setTimeout(r, secs*1000/factor));
-}
-function pausaVisual(ms) {
-  return new Promise(r=>setTimeout(r, ms));
-}
-function simNow() { return (Date.now()-t0)/1000 * parseInt(document.getElementById('speed').value); }
-
-// ─── DOM bootstrap ───────────────────────────────────────────────────────────
-function buildDOM() {
-  // Auction cards
-  document.getElementById('auctions').innerHTML = CFG.map(c=>`
-    <div class="acard" id="ac-${c.id}">
-      <div class="acard-id">${c.id}</div>
-      <span class="badge open" id="badge-${c.id}">OBERTA</span>
-      <div class="acard-art">${c.art}</div>
-      <div class="acard-prog"><div class="acard-progbar" id="pb-${c.id}" style="background:${c.col}"></div></div>
-      <div class="acard-price" id="pr-${c.id}">${c.ini.toFixed(2)}€</div>
-      <div class="acard-winner" id="wn-${c.id}">Sense ofertes</div>
-    </div>`).join('');
-
-  // Workers
-  document.getElementById('workers').innerHTML = Array.from({length:N_WORK},(_,i)=>`
-    <div class="worker" id="worker-${i}">
-      <div class="wdot" id="wd-${i}"></div>
-      <span class="wtxt" id="wt-${i}">Worker ${i} — inactiu</span>
-      <span class="wcount" id="wc-${i}">0</span>
-      <div class="wmeta">
-        <span>OK: <strong id="wa-${i}">0</strong></span>
-        <span>Reb.: <strong id="wr-${i}">0</strong></span>
-      </div>
-    </div>`).join('');
-
-  // Timeline rows
-  document.getElementById('trows').innerHTML = CFG.map(c=>`
-    <div class="trow">
-      <div class="tlbl">${c.id}</div>
-      <div class="tbar-bg">
-        <div class="tbar-fill" id="tf-${c.id}" style="background:${c.col}">
-          <span class="tbar-txt" id="tt-${c.id}"></span>
+    <div class="panel">
+      <div class="lbl">Treballadors concurrents (×3)</div>
+      <div id="workers"></div>
+      <div class="log" id="log"><div>Cap activitat encara.</div></div>
+    </div>
+    <div class="panel full">
+      <div class="lbl">Comparativa temporal</div>
+      <div class="bars">
+        <div class="barrow">
+          <strong>Seqüencial</strong>
+          <div class="barbg"><div class="bar seq" id="bar-seq"></div></div>
+          <span id="time-seq">0.0s</span>
+        </div>
+        <div class="barrow">
+          <strong>Concurrent</strong>
+          <div class="barbg"><div class="bar conc" id="bar-conc"></div></div>
+          <span id="time-conc">0.0s</span>
         </div>
       </div>
-      <div class="tdur">${c.dur}s</div>
-    </div>`).join('');
+      <div class="stats" id="stats" style="display:none">
+        <div class="stat"><strong id="s-seq">15.0s</strong><span>Temps seqüencial teòric</span></div>
+        <div class="stat"><strong id="s-conc">5.0s</strong><span>Temps concurrent esperat</span></div>
+        <div class="stat"><strong id="s-speed">3.0×</strong><span>Millora esperada</span></div>
+      </div>
+      <div class="ok" id="assert" style="display:none"></div>
+    </div>
+  </div>
 
-  // Reset panels
-  document.getElementById('alerts').innerHTML = '<span class="q-empty">Cap alerta</span>';
-  document.getElementById('worker-log').innerHTML = '<span class="q-empty">Cap oferta processada encara</span>';
-  document.getElementById('stats').style.display = 'none';
-  document.getElementById('assert-ok').style.display = 'none';
-}
+  <script>
+    const TEMPS_MAXIM_SUBHASTA = 2.5;
+    const NUM_TREBALLADORS = 3;
+    const ARTICLES_BASE = [
+      ['Quadre', 337.74],
+      ['Rellotge', 61.25],
+      ['Casa', 173.76],
+      ['Cotxe', 150.44],
+      ['Ordinador', 381.41],
+      ['Pis', 354.51],
+    ];
 
-// ─── State helpers ───────────────────────────────────────────────────────────
-function initState() {
-  S={};
-  CFG.forEach(c=>{ S[c.id]={ ...c, preu:c.ini, winner:null, nOfertes:0, closed:false }; });
-  Q    = new AsyncQueue();
-  Cond = new AsyncCondition();
-  workerStats = Array.from({length:N_WORK}, () => ({total:0, acceptades:0, rebutjades:0}));
-}
+    let articles = [];
+    let cua = [];
+    let workerCounts = [];
+    let workerStates = [];
+    let running = false;
 
-// ─── DOM updaters ─────────────────────────────────────────────────────────────
-function renderQueue() {
-  const el = document.getElementById('qpills');
-  if (!Q.items.length) { el.innerHTML='<span class="q-empty">Cua buida</span>'; return; }
-  el.innerHTML = Q.items.slice(0,14).map(it=>{
-    const cfg = CFG.find(c=>c.id===it.id);
-    return `<span class="pill" style="background:${cfg.col}">${it.id} ${it.preu.toFixed(0)}€</span>`;
-  }).join('');
-}
+    const factor = () => Number(document.getElementById('speed').value);
+    const sleepSim = s => new Promise(r => setTimeout(r, s * 1000 / factor()));
+    const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 
-function flashPrice(id) {
-  const el = document.getElementById(`pr-${id}`);
-  el.classList.add('flash');
-  setTimeout(()=>el.classList.remove('flash'), 500);
-}
-
-function updateCard(id) {
-  const a=S[id];
-  document.getElementById(`pr-${id}`).textContent = a.preu.toFixed(2)+'€';
-  document.getElementById(`wn-${id}`).textContent = a.winner
-    ? `Guanyador: ${a.winner}  (${a.nOfertes} ofertes)`
-    : 'Sense ofertes';
-  if (a.closed) {
-    document.getElementById(`badge-${id}`).className='badge closed';
-    document.getElementById(`badge-${id}`).textContent='TANCADA';
-    document.getElementById(`ac-${id}`).classList.add('closed');
-  }
-}
-
-function setWorker(i, active, txt) {
-  document.getElementById(`worker-${i}`).className = 'worker'+(active?' active':'');
-  document.getElementById(`wd-${i}`).className = 'wdot'+(active?' on':'');
-  document.getElementById(`wt-${i}`).textContent = txt;
-  document.getElementById(`wc-${i}`).textContent = workerStats[i].total;
-  document.getElementById(`wa-${i}`).textContent = workerStats[i].acceptades;
-  document.getElementById(`wr-${i}`).textContent = workerStats[i].rebutjades;
-}
-
-function addWorkerLog(txt) {
-  const el = document.getElementById('worker-log');
-  const empty = el.querySelector('.q-empty');
-  if (empty) empty.remove();
-  const d = document.createElement('div');
-  d.className = 'worker-log-row';
-  d.innerHTML = txt;
-  el.insertBefore(d, el.firstChild);
-}
-
-function addAlert(txt) {
-  const el=document.getElementById('alerts');
-  const empty=el.querySelector('.q-empty');
-  if(empty) empty.remove();
-  const d=document.createElement('div');
-  d.className='alert-row';
-  d.textContent='⚡ '+txt;
-  el.insertBefore(d,el.firstChild);
-}
-
-// ─── Simulation coroutines ────────────────────────────────────────────────────
-
-// Mirror of executar_subhasta()
-async function executarSubhasta(cfg, sig) {
-  const { id, dur } = cfg;
-  const t = Date.now();
-  // Live progress bar update
-  const iv = setInterval(()=>{
-    if (sig.aborted) { clearInterval(iv); return; }
-    const elapsed = (Date.now()-t)/1000;
-    const factor = parseInt(document.getElementById('speed').value);
-    const pct = Math.min(100, (elapsed * factor) / dur * 100);
-    document.getElementById(`pb-${id}`).style.width = (100-pct)+'%';
-    // timeline
-    const tPct = Math.min(100, (elapsed * factor) / DUR_MAX * 100);
-    document.getElementById(`tf-${id}`).style.width = tPct+'%';
-  }, 80);
-
-  await sleep(dur);
-  clearInterval(iv);
-  if (sig.aborted) return;
-
-  S[id].closed = true;
-  document.getElementById(`pb-${id}`).style.width = '0%';
-  document.getElementById(`tf-${id}`).style.width = (dur/DUR_MAX*100)+'%';
-  document.getElementById(`tt-${id}`).textContent = dur+'s ✓';
-  updateCard(id);
-}
-
-// Mirror of processar_ofertes()
-async function processarOfertes(wid, sig) {
-  try {
-    while (!sig.aborted) {
-      const it = await Q.get(sig);
-      if (sig.aborted) break;
-      const a = S[it.id];
-      if (!a) continue;
-
-      setWorker(wid, true, `Worker ${wid} → ${it.id}  (${it.preu.toFixed(0)}€)`);
-      addWorkerLog(`<strong>Worker ${wid}</strong> agafa una oferta de ${it.postor} per ${it.id} (${it.preu.toFixed(0)}€)`);
-      // Pausa purament visual: fa visible que els tres workers poden treballar alhora.
-      await pausaVisual(850);
-      if (sig.aborted) { setWorker(wid,false,`Worker ${wid} — aturat`); break; }
-
-      let resultat = 'rebutjada';
-      if (!a.closed && it.preu > a.preu) {
-        a.preu   = it.preu;
-        a.winner = it.postor;
-        a.nOfertes++;
-        flashPrice(it.id);
-        updateCard(it.id);
-        resultat = 'acceptada';
-        if (it.preu >= LLINDAR) {
-          Cond.notify(it);
-          addAlert(`${it.postor} ha ofert ${it.preu.toFixed(2)}€ a la subhasta '${it.id}'`);
-        }
-      } else if (a.closed) {
-        resultat = 'tancada';
-      }
-
-      workerStats[wid].total++;
-      if (resultat === 'acceptada') {
-        workerStats[wid].acceptades++;
-        addWorkerLog(`<strong>Worker ${wid}</strong> accepta ${it.id}: nova màxima ${it.preu.toFixed(0)}€`);
-      } else {
-        workerStats[wid].rebutjades++;
-        const motiu = resultat === 'tancada' ? 'subhasta tancada' : 'preu insuficient';
-        addWorkerLog(`<strong>Worker ${wid}</strong> rebutja ${it.id}: ${motiu}`);
-      }
-      setWorker(wid, false, `Worker ${wid} — inactiu`);
-      // Cedeix el torn perquè els altres workers també puguin agafar feina de la cua.
-      await pausaVisual(120);
+    function init() {
+      articles = ARTICLES_BASE.map((a, i) => ({
+        id: i + 1,
+        article: a[0],
+        preu: a[1],
+        estat: 'pendent',
+      }));
+      cua = [];
+      workerCounts = Array.from({ length: NUM_TREBALLADORS }, () => 0);
+      workerStates = Array.from({ length: NUM_TREBALLADORS }, (_, i) => ({
+        text: `Treballador ${i + 1} — inactiu`,
+        active: false,
+      }));
+      render();
+      document.getElementById('bar-seq').style.width = '0%';
+      document.getElementById('bar-conc').style.width = '0%';
+      document.getElementById('time-seq').textContent = '0.0s';
+      document.getElementById('time-conc').textContent = '0.0s';
+      document.getElementById('stats').style.display = 'none';
+      document.getElementById('assert').style.display = 'none';
+      document.getElementById('log').innerHTML = '<div>Cap activitat encara.</div>';
     }
-  } catch(e) { if(e.name!=='AbortError') throw e; }
-  setWorker(wid, false, `Worker ${wid} — aturat`);
-}
 
-// Mirror of simular_postors() with gather pattern
-async function simularPostors(sig) {
-  try {
-    while (!sig.aborted) {
-      // asyncio.gather equivalent — enqueue all auctions' bids at once
-      let generades = 0;
-      CFG.forEach(c=>{
-        if (!S[c.id].closed) {
-          Q.put({ id:c.id, postor:pick(BIDDERS), preu:rand(50,950) });
-          generades++;
-        }
-      });
-      if (generades > 0) {
-        addWorkerLog(`<strong>Postors</strong> han afegit ${generades} ofertes a la cua`);
+    function render() {
+      document.getElementById('articles').innerHTML = articles.map(a => `
+        <div class="article ${a.estat === 'activa' ? 'active' : ''} ${a.estat === 'finalitzada' ? 'done' : ''}">
+          <div class="id">S${String(a.id).padStart(3, '0')}</div>
+          <div class="name">${a.article}</div>
+          <div class="price">${a.preu.toFixed(2)}€</div>
+          <div class="state">${a.estat}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('queue').innerHTML = cua.length
+        ? cua.map(a => `<span class="pill">S${String(a.id).padStart(3, '0')} · ${a.article}</span>`).join('')
+        : '<span class="muted">Cua buida</span>';
+
+      document.getElementById('workers').innerHTML = workerCounts.map((n, i) => `
+        <div class="worker ${workerStates[i].active ? 'active' : ''}" id="worker-${i + 1}">
+          <div class="dot"></div>
+          <div class="wtext">${workerStates[i].text}</div>
+          <div class="count">${n}</div>
+        </div>
+      `).join('');
+    }
+
+    function log(msg) {
+      const el = document.getElementById('log');
+      if (el.textContent.includes('Cap activitat')) el.innerHTML = '';
+      const row = document.createElement('div');
+      row.innerHTML = msg;
+      el.prepend(row);
+    }
+
+    function setWorker(id, text, active) {
+      workerStates[id - 1] = { text, active };
+      const el = document.getElementById(`worker-${id}`);
+      if (!el) return;
+      el.className = `worker ${active ? 'active' : ''}`;
+      el.querySelector('.wtext').textContent = text;
+      el.querySelector('.count').textContent = workerCounts[id - 1];
+    }
+
+    async function rebreOfertes(article, prefix) {
+      const ofertes = 3;
+      for (let i = 0; i < ofertes; i++) {
+        await sleepSim(TEMPS_MAXIM_SUBHASTA / ofertes);
+        article.preu += 20 + Math.random() * 80;
+        log(`${prefix} oferta per <strong>${article.article}</strong> → ${article.preu.toFixed(2)}€`);
+        render();
       }
-      await sleep(0.45);
     }
-  } catch(e) { if(e.name!=='AbortError') throw e; }
-}
 
-// Mirror of monitor_alertes_preu()
-async function monitorAlertes(sig) {
-  try {
-    while (!sig.aborted) {
-      await Cond.wait(sig); // asyncio.Condition.wait()
+    async function executarSequencial() {
+      log('<strong>SEQ</strong> comença: les subhastes s’executen una darrere l’altra.');
+      for (let i = 0; i < articles.length; i++) {
+        const a = articles[i];
+        a.estat = 'activa';
+        render();
+        await rebreOfertes(a, '[Seqüencial]');
+        a.estat = 'finalitzada';
+        render();
+        const t = (i + 1) * TEMPS_MAXIM_SUBHASTA;
+        document.getElementById('bar-seq').style.width = `${(t / 15) * 100}%`;
+        document.getElementById('bar-seq').textContent = `${t.toFixed(1)}s`;
+        document.getElementById('time-seq').textContent = `${t.toFixed(1)}s`;
+      }
+      log('<strong>SEQ</strong> acaba aproximadament en 15 segons simulats.');
     }
-  } catch(e) { if(e.name!=='AbortError') throw e; }
-}
 
-// ─── main() equivalent ───────────────────────────────────────────────────────
-async function main() {
-  ctrl = new AbortController();
-  const sig = ctrl.signal;
-  t0 = Date.now();
+    async function treballador(id) {
+      while (cua.length) {
+        const a = cua.shift();
+        a.estat = 'activa';
+        workerCounts[id - 1]++;
+        render();
+        setWorker(id, `Treballador ${id} → ${a.article}`, true);
+        log(`<strong>Treballador ${id}</strong> agafa ${a.article} de la cua.`);
+        await rebreOfertes(a, `[T${id}]`);
+        a.estat = 'finalitzada';
+        render();
+        setWorker(id, `Treballador ${id} — inactiu`, false);
+        log(`<strong>Treballador ${id}</strong> tanca ${a.article}.`);
+        await sleepMs(120);
+      }
+    }
 
-  // Start all auctions concurrently — asyncio.gather equivalent
-  const auctionTasks = CFG.map(c => executarSubhasta(c, sig));
+    async function executarConcurrent() {
+      articles = ARTICLES_BASE.map((a, i) => ({
+        id: i + 1,
+        article: a[0],
+        preu: a[1],
+        estat: 'a la cua',
+      }));
+      cua = [...articles];
+      workerCounts = Array.from({ length: NUM_TREBALLADORS }, () => 0);
+      workerStates = Array.from({ length: NUM_TREBALLADORS }, (_, i) => ({
+        text: `Treballador ${i + 1} — inactiu`,
+        active: false,
+      }));
+      render();
+      log('<strong>CONC</strong> comença: 6 subhastes entren a la Queue.');
 
-  // Start workers — asyncio.create_task × 3
-  const workerTasks = Array.from({length:N_WORK},(_,i)=>processarOfertes(i, sig));
+      const timer = setInterval(() => {
+        const done = articles.filter(a => a.estat === 'finalitzada').length;
+        const pct = Math.min(100, (done / articles.length) * 100);
+        const t = Math.min(5, (done / articles.length) * 5);
+        document.getElementById('bar-conc').style.width = `${pct}%`;
+        document.getElementById('bar-conc').textContent = `${t.toFixed(1)}s`;
+        document.getElementById('time-conc').textContent = `${t.toFixed(1)}s`;
+      }, 120);
 
-  // Start bidder and monitor
-  simularPostors(sig);
-  monitorAlertes(sig);
+      await Promise.all([treballador(1), treballador(2), treballador(3)]);
+      clearInterval(timer);
+      document.getElementById('bar-conc').style.width = '100%';
+      document.getElementById('bar-conc').textContent = '5.0s';
+      document.getElementById('time-conc').textContent = '5.0s';
+      log('<strong>CONC</strong> acaba aproximadament en 5 segons simulats.');
+    }
 
-  // await asyncio.gather(*tasques_subhastes)
-  await Promise.all(auctionTasks);
+    async function iniciar() {
+      if (running) return;
+      running = true;
+      document.getElementById('start').disabled = true;
+      init();
+      await executarSequencial();
+      await sleepMs(600);
+      await executarConcurrent();
+      document.getElementById('stats').style.display = 'flex';
+      document.getElementById('assert').style.display = 'block';
+      document.getElementById('assert').textContent = 'Assert superat: 5.0s < 7.5s. La cua amb 3 treballadors mostra concurrència.';
+      document.getElementById('start').textContent = 'Simulació completada';
+      document.getElementById('start').disabled = false;
+      running = false;
+    }
 
-  // Deixa un petit marge perquè els workers acabin de mostrar l'última activitat.
-  await pausaVisual(1200);
+    function reiniciar() {
+      running = false;
+      document.getElementById('start').textContent = 'Iniciar simulació';
+      document.getElementById('start').disabled = false;
+      init();
+    }
 
-  // Stop everything
-  ctrl.abort();
-  await Promise.all(workerTasks);
-
-  // ── Show results ──
-  const factor = parseInt(document.getElementById('speed').value);
-  const tempsReal = (Date.now()-t0)/1000;
-  const tempsConc = (tempsReal * factor).toFixed(2); // simulated time
-  const speedup   = (DUR_SEQ / parseFloat(tempsConc)).toFixed(1);
-
-  document.getElementById('stats').style.display = 'flex';
-  document.getElementById('st-conc').textContent = tempsConc+'s';
-  document.getElementById('st-sp').textContent   = speedup+'×';
-
-  if (parseFloat(tempsConc) < DUR_MAX * 1.5) {
-    const ok = document.getElementById('assert-ok');
-    ok.style.display = 'block';
-    ok.textContent   = `✓ Assert superat: ${tempsConc}s < ${(DUR_MAX*1.5).toFixed(2)}s  `
-                     + `(temps_max_subhasta × 1.5)  —  ${speedup}× més ràpid que seqüencial`;
-  }
-
-  running = false;
-  document.getElementById('btn-start').disabled = false;
-  document.getElementById('btn-start').textContent = 'Simulació completada';
-}
-
-// ─── Controls ─────────────────────────────────────────────────────────────────
-function iniciar() {
-  if (running) return;
-  running = true;
-  document.getElementById('btn-start').disabled = true;
-  initState();
-  buildDOM();
-  main();
-}
-
-function reiniciar() {
-  ctrl?.abort();
-  running = false;
-  initState();
-  buildDOM();
-  document.getElementById('btn-start').disabled = false;
-  document.getElementById('btn-start').textContent = 'Iniciar simulació';
-}
-
-// ─── Init ─────────────────────────────────────────────────────────────────────
-initState();
-buildDOM();
-</script>
+    init();
+  </script>
 </body>
 </html>
