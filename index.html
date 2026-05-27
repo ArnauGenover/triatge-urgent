@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Comparativa de Subhastes — asyncio.Queue</title>
+  <title>Triatge d'Urgències — asyncio.Queue</title>
   <style>
     :root {
       --bg: #ffffff;
-      --surface: #f6f7f9;
-      --border: #e2e4e9;
+      --surface: #f6f8fa;
+      --border: #e2e8f0;
       --text: #111318;
       --muted: #6b7280;
-      --accent: #2563eb;
+      --accent: #0369a1;
       --green: #16a34a;
       --amber: #b45309;
       --red: #dc2626;
-      --blue: #2563eb;
-      --violet: #7c3aed;
+      --blue: #0369a1;
+      --teal: #0f766e;
       --orange: #c2410c;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -65,21 +65,21 @@
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
     .panel { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
     .full { grid-column: 1 / -1; }
-    .articles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
-    .article {
+    .pacients { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+    .pacient {
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px;
-      min-height: 84px;
+      min-height: 90px;
       background: white;
       transition: background .2s, border-color .2s, opacity .2s;
     }
-    .article.active { background: #eff6ff; border-color: #bfdbfe; }
-    .article.done { opacity: .65; }
-    .article .id { color: var(--muted); font-size: .66rem; font-weight: 700; }
-    .article .name { font-weight: 700; margin: 2px 0 8px; }
-    .article .price { font-size: 1.05rem; font-weight: 800; }
-    .article .state { color: var(--muted); font-size: .7rem; }
+    .pacient.active { background: #eff6ff; border-color: #93c5fd; }
+    .pacient.done { opacity: .65; }
+    .pacient .id { color: var(--muted); font-size: .66rem; font-weight: 700; }
+    .pacient .nom { font-weight: 700; margin: 2px 0 6px; font-size: .8rem; }
+    .pacient .minuts { font-size: 1.0rem; font-weight: 800; color: var(--teal); }
+    .pacient .estat { color: var(--muted); font-size: .7rem; margin-top: 2px; }
     .queue { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
     .pill {
       display: inline-block;
@@ -92,7 +92,7 @@
       animation: pop .18s ease;
     }
     @keyframes pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: scale(1); } }
-    .worker {
+    .metge {
       display: grid;
       grid-template-columns: 10px 1fr auto;
       gap: 7px;
@@ -102,12 +102,12 @@
       border-radius: 7px;
       margin-bottom: 8px;
     }
-    .worker.active { background: #f0fdf4; border-color: #bbf7d0; }
+    .metge.active { background: #f0fdf4; border-color: #bbf7d0; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; }
-    .worker.active .dot { background: var(--green); animation: blink 1s infinite; }
+    .metge.active .dot { background: var(--green); animation: blink 1s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
-    .wtext { color: var(--muted); font-size: .75rem; }
-    .worker.active .wtext { color: var(--text); font-weight: 700; }
+    .mtext { color: var(--muted); font-size: .75rem; }
+    .metge.active .mtext { color: var(--text); font-weight: 700; }
     .count { font-weight: 800; }
     .log {
       height: 150px;
@@ -123,7 +123,7 @@
     .barbg { height: 22px; background: var(--surface); border-radius: 5px; overflow: hidden; }
     .bar { height: 100%; width: 0%; transition: width .18s linear; color: white; font-size: .66rem; font-weight: 800; text-align: right; padding-right: 6px; line-height: 22px; }
     .seq { background: var(--orange); }
-    .conc { background: var(--green); }
+    .conc { background: var(--teal); }
     .stats { display: flex; gap: 28px; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
     .stat strong { display: block; font-size: 1.2rem; }
     .stat span { color: var(--muted); font-size: .72rem; }
@@ -132,8 +132,8 @@
   </style>
 </head>
 <body>
-  <h1>Comparativa de Subhastes — Simulació Concurrent</h1>
-  <p class="subtitle">Visualització de la solució basada en <code>asyncio.Queue</code> i tres treballadors.</p>
+  <h1>Triatge d'Urgències — Simulació Concurrent</h1>
+  <p class="subtitle">Visualització de la solució basada en <code>asyncio.Queue</code> i tres metges de guàrdia.</p>
   <span class="tag">Cap. 12 · asyncio.Queue</span>
   <span class="tag">create_task</span>
   <span class="tag">wait_for</span>
@@ -146,17 +146,17 @@
     <span id="vel">×2</span>
   </div>
 
-  <div class="lbl">Articles de subhasta</div>
-  <div class="articles" id="articles"></div>
+  <div class="lbl">Pacients a urgències</div>
+  <div class="pacients" id="pacients"></div>
 
   <div class="grid">
     <div class="panel">
-      <div class="lbl">asyncio.Queue — Subhastes pendents</div>
+      <div class="lbl">asyncio.Queue — Pacients pendents</div>
       <div class="queue" id="queue"><span class="muted">Cua buida</span></div>
     </div>
     <div class="panel">
-      <div class="lbl">Treballadors concurrents (×3)</div>
-      <div id="workers"></div>
+      <div class="lbl">Metges de guàrdia concurrents (×3)</div>
+      <div id="metges"></div>
       <div class="log" id="log"><div>Cap activitat encara.</div></div>
     </div>
     <div class="panel full">
@@ -183,21 +183,21 @@
   </div>
 
   <script>
-    const TEMPS_MAXIM_SUBHASTA = 2.5;
-    const NUM_TREBALLADORS = 3;
-    const ARTICLES_BASE = [
-      ['Quadre', 337.74],
-      ['Rellotge', 61.25],
-      ['Casa', 173.76],
-      ['Cotxe', 150.44],
-      ['Ordinador', 381.41],
-      ['Pis', 354.51],
+    const TEMPS_MAXIM_OBSERVACIO = 2.5;
+    const NUM_METGES = 3;
+    const PACIENTS_BASE = [
+      ['Trencament de cama', 5.2],
+      ['Febre alta',         3.8],
+      ['Mal de panxa',       4.5],
+      ['Tall profund',       2.9],
+      ['Mareig sever',       6.1],
+      ['Dolor al pit',       7.3],
     ];
 
-    let articles = [];
+    let pacients = [];
     let cua = [];
-    let workerCounts = [];
-    let workerStates = [];
+    let metgeCounts = [];
+    let metgeStates = [];
     let running = false;
 
     const factor = () => Number(document.getElementById('speed').value);
@@ -205,16 +205,16 @@
     const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 
     function init() {
-      articles = ARTICLES_BASE.map((a, i) => ({
+      pacients = PACIENTS_BASE.map((p, i) => ({
         id: i + 1,
-        article: a[0],
-        preu: a[1],
+        motiu: p[0],
+        minuts: p[1],
         estat: 'pendent',
       }));
       cua = [];
-      workerCounts = Array.from({ length: NUM_TREBALLADORS }, () => 0);
-      workerStates = Array.from({ length: NUM_TREBALLADORS }, (_, i) => ({
-        text: `Treballador ${i + 1} — inactiu`,
+      metgeCounts = Array.from({ length: NUM_METGES }, () => 0);
+      metgeStates = Array.from({ length: NUM_METGES }, (_, i) => ({
+        text: `Metge ${i + 1} — inactiu`,
         active: false,
       }));
       render();
@@ -228,23 +228,23 @@
     }
 
     function render() {
-      document.getElementById('articles').innerHTML = articles.map(a => `
-        <div class="article ${a.estat === 'activa' ? 'active' : ''} ${a.estat === 'finalitzada' ? 'done' : ''}">
-          <div class="id">S${String(a.id).padStart(3, '0')}</div>
-          <div class="name">${a.article}</div>
-          <div class="price">${a.preu.toFixed(2)}€</div>
-          <div class="state">${a.estat}</div>
+      document.getElementById('pacients').innerHTML = pacients.map(p => `
+        <div class="pacient ${p.estat === 'actiu' ? 'active' : ''} ${p.estat === 'ingressat' ? 'done' : ''}">
+          <div class="id">P${String(p.id).padStart(3, '0')}</div>
+          <div class="nom">${p.motiu}</div>
+          <div class="minuts">${p.minuts.toFixed(1)} min</div>
+          <div class="estat">${p.estat}</div>
         </div>
       `).join('');
 
       document.getElementById('queue').innerHTML = cua.length
-        ? cua.map(a => `<span class="pill">S${String(a.id).padStart(3, '0')} · ${a.article}</span>`).join('')
+        ? cua.map(p => `<span class="pill">P${String(p.id).padStart(3, '0')} · ${p.motiu}</span>`).join('')
         : '<span class="muted">Cua buida</span>';
 
-      document.getElementById('workers').innerHTML = workerCounts.map((n, i) => `
-        <div class="worker ${workerStates[i].active ? 'active' : ''}" id="worker-${i + 1}">
+      document.getElementById('metges').innerHTML = metgeCounts.map((n, i) => `
+        <div class="metge ${metgeStates[i].active ? 'active' : ''}" id="metge-${i + 1}">
           <div class="dot"></div>
-          <div class="wtext">${workerStates[i].text}</div>
+          <div class="mtext">${metgeStates[i].text}</div>
           <div class="count">${n}</div>
         </div>
       `).join('');
@@ -258,35 +258,35 @@
       el.prepend(row);
     }
 
-    function setWorker(id, text, active) {
-      workerStates[id - 1] = { text, active };
-      const el = document.getElementById(`worker-${id}`);
+    function setMetge(id, text, active) {
+      metgeStates[id - 1] = { text, active };
+      const el = document.getElementById(`metge-${id}`);
       if (!el) return;
-      el.className = `worker ${active ? 'active' : ''}`;
-      el.querySelector('.wtext').textContent = text;
-      el.querySelector('.count').textContent = workerCounts[id - 1];
+      el.className = `metge ${active ? 'active' : ''}`;
+      el.querySelector('.mtext').textContent = text;
+      el.querySelector('.count').textContent = metgeCounts[id - 1];
     }
 
-    async function rebreOfertes(article, prefix) {
-      const ofertes = 3;
-      for (let i = 0; i < ofertes; i++) {
-        await sleepSim(TEMPS_MAXIM_SUBHASTA / ofertes);
-        article.preu += 20 + Math.random() * 80;
-        log(`${prefix} oferta per <strong>${article.article}</strong> → ${article.preu.toFixed(2)}€`);
+    async function ferProvesMediques(pacient, prefix) {
+      const numProves = 3;
+      for (let i = 0; i < numProves; i++) {
+        await sleepSim(TEMPS_MAXIM_OBSERVACIO / numProves);
+        pacient.minuts += 1 + Math.random() * 9;
+        log(`${prefix} prova per <strong>${pacient.motiu}</strong> → ${pacient.minuts.toFixed(1)} min`);
         render();
       }
     }
 
     async function executarSequencial() {
-      log('<strong>SEQ</strong> comença: les subhastes s’executen una darrere l’altra.');
-      for (let i = 0; i < articles.length; i++) {
-        const a = articles[i];
-        a.estat = 'activa';
+      log('<strong>SEQ</strong> comença: els pacients s\'atenen un darrere l\'altre.');
+      for (let i = 0; i < pacients.length; i++) {
+        const p = pacients[i];
+        p.estat = 'actiu';
         render();
-        await rebreOfertes(a, '[Seqüencial]');
-        a.estat = 'finalitzada';
+        await ferProvesMediques(p, '[Seqüencial]');
+        p.estat = 'ingressat';
         render();
-        const t = (i + 1) * TEMPS_MAXIM_SUBHASTA;
+        const t = (i + 1) * TEMPS_MAXIM_OBSERVACIO;
         document.getElementById('bar-seq').style.width = `${(t / 15) * 100}%`;
         document.getElementById('bar-seq').textContent = `${t.toFixed(1)}s`;
         document.getElementById('time-seq').textContent = `${t.toFixed(1)}s`;
@@ -294,49 +294,49 @@
       log('<strong>SEQ</strong> acaba aproximadament en 15 segons simulats.');
     }
 
-    async function treballador(id) {
+    async function metge(id) {
       while (cua.length) {
-        const a = cua.shift();
-        a.estat = 'activa';
-        workerCounts[id - 1]++;
+        const p = cua.shift();
+        p.estat = 'actiu';
+        metgeCounts[id - 1]++;
         render();
-        setWorker(id, `Treballador ${id} → ${a.article}`, true);
-        log(`<strong>Treballador ${id}</strong> agafa ${a.article} de la cua.`);
-        await rebreOfertes(a, `[T${id}]`);
-        a.estat = 'finalitzada';
+        setMetge(id, `Metge ${id} → ${p.motiu}`, true);
+        log(`<strong>Metge ${id}</strong> agafa ${p.motiu} de la cua.`);
+        await ferProvesMediques(p, `[M${id}]`);
+        p.estat = 'ingressat';
         render();
-        setWorker(id, `Treballador ${id} — inactiu`, false);
-        log(`<strong>Treballador ${id}</strong> tanca ${a.article}.`);
+        setMetge(id, `Metge ${id} — inactiu`, false);
+        log(`<strong>Metge ${id}</strong> ingressa ${p.motiu}.`);
         await sleepMs(120);
       }
     }
 
     async function executarConcurrent() {
-      articles = ARTICLES_BASE.map((a, i) => ({
+      pacients = PACIENTS_BASE.map((p, i) => ({
         id: i + 1,
-        article: a[0],
-        preu: a[1],
+        motiu: p[0],
+        minuts: p[1],
         estat: 'a la cua',
       }));
-      cua = [...articles];
-      workerCounts = Array.from({ length: NUM_TREBALLADORS }, () => 0);
-      workerStates = Array.from({ length: NUM_TREBALLADORS }, (_, i) => ({
-        text: `Treballador ${i + 1} — inactiu`,
+      cua = [...pacients];
+      metgeCounts = Array.from({ length: NUM_METGES }, () => 0);
+      metgeStates = Array.from({ length: NUM_METGES }, (_, i) => ({
+        text: `Metge ${i + 1} — inactiu`,
         active: false,
       }));
       render();
-      log('<strong>CONC</strong> comença: 6 subhastes entren a la Queue.');
+      log('<strong>CONC</strong> comença: 6 pacients entren a la Queue.');
 
       const timer = setInterval(() => {
-        const done = articles.filter(a => a.estat === 'finalitzada').length;
-        const pct = Math.min(100, (done / articles.length) * 100);
-        const t = Math.min(5, (done / articles.length) * 5);
+        const done = pacients.filter(p => p.estat === 'ingressat').length;
+        const pct = Math.min(100, (done / pacients.length) * 100);
+        const t = Math.min(5, (done / pacients.length) * 5);
         document.getElementById('bar-conc').style.width = `${pct}%`;
         document.getElementById('bar-conc').textContent = `${t.toFixed(1)}s`;
         document.getElementById('time-conc').textContent = `${t.toFixed(1)}s`;
       }, 120);
 
-      await Promise.all([treballador(1), treballador(2), treballador(3)]);
+      await Promise.all([metge(1), metge(2), metge(3)]);
       clearInterval(timer);
       document.getElementById('bar-conc').style.width = '100%';
       document.getElementById('bar-conc').textContent = '5.0s';
@@ -354,7 +354,7 @@
       await executarConcurrent();
       document.getElementById('stats').style.display = 'flex';
       document.getElementById('assert').style.display = 'block';
-      document.getElementById('assert').textContent = 'Assert superat: 5.0s < 7.5s. La cua amb 3 treballadors mostra concurrència.';
+      document.getElementById('assert').textContent = 'Assert superat: 5.0s < 7.5s. La cua amb 3 metges de guàrdia demostra la concurrència.';
       document.getElementById('start').textContent = 'Simulació completada';
       document.getElementById('start').disabled = false;
       running = false;
